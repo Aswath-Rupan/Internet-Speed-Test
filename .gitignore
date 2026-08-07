@@ -16,3 +16,9 @@ ENV/
 # IDE files
 .vscode/
 .idea/
+
+# PyInstaller build artifacts
+build/
+dist/
+*.spec
+
