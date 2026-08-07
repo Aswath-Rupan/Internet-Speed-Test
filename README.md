@@ -1,112 +1,80 @@
-# Internet-Speed-Test
-A minimal desktop widget built with Python and Tkinter to monitor internet speed (download, upload, ping) in real time, with CSV export support and automatic refresh.
-________________
+# Internet Speed Meter
 
-🛠 Features
+A premium, modern desktop widget built with Python and Tkinter to monitor internet download speeds, upload speeds, and ping latency in real-time. It features an animated circular gauge, a compact HUD mode, custom themes, smart connectivity diagnostics, and CSV session logging.
 
+---
 
-* 🌐 Real-time monitoring of Download, Upload, and Ping
+## 🛠 Features
 
-* 🔁 Automatically refreshes every 30 seconds
+* **Animated Circular Gauge**: Visualizes real-time speed transitions with a smooth-rendering needle and color-coded velocity zones.
+* **Compact HUD Mode**: Switch to a tiny, screen-efficient bar that stays pinned to the top/corner of your desktop.
+* **Theme Customization**: Beautiful Dark Mode (default) and Light Mode to fit your desktop aesthetic.
+* **Configurable Refresh Intervals**: Pick how often speed tests run automatically (from 30 seconds up to 15 minutes).
+* **Smart Connection Diagnostics**: Distinguishes between being completely disconnected, having Wi-Fi but no internet access, and successful online checks.
+* **TCP Socket Ping Fallback**: Automatically falls back to TCP handshakes to public DNS servers if ICMP/ping utility measurements fail or report anomalous latency.
+* **Session Logging & CSV Export**: Automatically records tests to a CSV file and allows instant exports of the current session.
 
-* 📁 Export last 60 readings to a timestamped CSV file
+---
 
-* 📌 Always stays on top of other windows
+## 📁 File Structure & Architecture
 
-* 🧠 Smart detection of:
+The application follows a clean, component-based modular structure:
 
-   * No internet
+```
+Internet-Speed-Test/
+├── speed_widget_app.py   # Main controller, wires GUI components and manages threads
+├── gauge.py              # Custom Tkinter Canvas circular gauge speedometer component
+├── compact_bar.py        # Custom minimal HUD progress bar layout for Compact Mode
+├── speed_test_logic.py   # Core engine executing speedtest-cli and progress trackers
+├── network_utils.py      # Connectivity diagnostics and status checks
+├── session_logger.py     # Writes and exports timestamped CSV data records
+├── theme.py              # Style tokens, colors, and layout dimensions for Dark/Light themes
+├── tooltip.py            # Custom hover tooltips helper utility
+├── models.py             # Shared data schemas (Phase, Reading)
+├── .gitignore            # Excludes logs, envs, and pyc caches
+├── LICENSE               # MIT License info
+└── README.md             # This documentation
+```
 
-   * Connected to Wi-Fi but no actual internet access
+---
 
-   * No network connection
+## 📦 Requirements
 
-________________
+* **Python 3.7+**
+* **Tkinter** (usually comes pre-installed with Python on Windows/macOS)
+* **speedtest-cli** Python library
 
-
-📦 Requirements
-      * Python 3.7+
-
-      * speedtest-cli Python package
-
-Install it using:
+Install the dependencies:
+```bash
 pip install speedtest-cli
+```
 
+---
 
-________________
+## 🚀 How to Run
 
+Run the main application file:
+```bash
+python speed_widget_app.py
+```
 
-🚀 How to Run
+---
 
-1. Make sure the following two files are in the same directory:
+## ⚙️ Detailed Usage
 
-	* main_widget.py – for the GUI
+### Compact Mode
+Click the **Compact Mode** button or toggle the window sizing to shrink the meter to a slim horizontal bar. In compact mode, only essential stats (Download, Upload, Ping) are displayed. Double-click the bar or click the maximize button to expand back to the main view.
 
-	* speed_test_logic.py – contains the test_speed() function
+### Dark / Light Mode
+Use the theme toggle button in the main interface to switch color schemes dynamically without restarting the application.
 
-2. Run the main file:
+### CSV Exporting
+* The application logs speed readings to a local session cache.
+* Click the **Export CSV** button to generate a clean, timestamped spreadsheet: `speed_readings_YYYYMMDD_HHMMSS.csv`.
+* On Windows systems, the exported CSV file will automatically open in your default spreadsheet viewer (like Microsoft Excel).
 
-	python main_widget.py
+---
 
+## 📝 License
 
-________________
-
-
-📁 File Structure
-internet-speed-widget/
-├── speed_widget.py          # Main GUI logic
-├── speed_test_logic.py     # Speed testing using speedtest module
-├── README.txt               # Project documentation
-└──LICENSE
-
-________________
-
-
-📤 Exporting to CSV
-
-* Click the "Export Last 60 Readings" button to generate a .csv file.
-
-The file is saved with a timestamped filename like:	speed_readings_20250627_113024.csv
-
-* On Windows, it tries to auto-open the file after saving.
-
-* If you open the file in Excel, you may need to manually widen the timestamp column to view the full date and time.
-
-________________
-
-
-⚠ Known Issues / Limitations
-
-* 🕓 Slow first reading: The first speed test may take 1–2 minutes or more, depending on your network and system performance.
-
-* 🔄 Temporary errors: You might see a connection error on startup, especially if your internet is temporarily unstable. This is usually self-resolving.
-
-* 📉 UI delays: Since speed testing is done in the background, if the system or network is under load, updates may seem delayed.
-
-* 📊 Excel formatting: When opening the exported CSV file in Excel, you may need to manually extend the timestamp column to see the full datetime value.
-
-________________
-
-
-✅ To-Do / Future Improvements
-
-* Add a manual "Refresh Now" button
-
-* Show timestamp of last successful test
-
-* Add a graphical speed trend chart using matplotlib or tkinter.Canvas
-
-* Optional tray icon support
-
-* Auto start on boot (Windows)
-
-________________
-
-
-👨‍💻 Author
-G Aswath Rupan
-________________
-
-
-📝 License
-This project is licensed under the [MIT License](LICENSE)
+This project is licensed under the [MIT License](LICENSE).
