@@ -48,11 +48,19 @@ class SpeedTestWidget:
         self.logger = SessionLogger()
 
         self.is_testing = False
+        self.is_paused = False
         self.is_compact = False
         self.current_phase = Phase.IDLE
         self.refresh_interval = 60
         self.timer_id = None
         self._normal_geometry = None
+        self.persistent_status_text = "Ready"
+        self.persistent_status_color = self.theme["accent_down"]
+        self._status_restore_timer_id = None
+
+        self.average_limit = 5
+        self.avg_menu = tk.Menu(self.root, tearoff=0, bg=self.theme["compact_btn_bg"], fg=self.theme["text_muted"],
+                                 activebackground=self.theme["btn_active"], activeforeground="white", font=("Segoe UI", 9))
 
         self._configure_root()
         self._build_style()
@@ -148,6 +156,17 @@ class SpeedTestWidget:
         self.lbl_avg_ping, self.lbl_avg_ping_title = self._metric_cell(
             box, 2, "Avg Ping", t["accent_ping"], value_font=("Segoe UI", 10, "bold"))
 
+        # Bind click event to show average configuration menu
+        widgets = [
+            frame, self.lbl_avg_title, box,
+            self.lbl_avg_down, self.lbl_avg_down_title,
+            self.lbl_avg_up, self.lbl_avg_up_title,
+            self.lbl_avg_ping, self.lbl_avg_ping_title
+        ]
+        for w in widgets:
+            w.bind("<Button-1>", self._show_avg_menu)
+            w.config(cursor="hand2")
+
     def _build_options_frame(self):
         t = self.theme
         frame = tk.Frame(self.main_frame, bg=t["bg"])
@@ -186,18 +205,23 @@ class SpeedTestWidget:
 
         self.btn_refresh = tk.Button(frame, text="🔄 Test Now", font=("Segoe UI", 9, "bold"), bg="#00b0ff",
                                       fg="white", activebackground="#0081cb", activeforeground="white", bd=0,
-                                      padx=10, pady=4, cursor="hand2", command=self.update_speed)
-        self.btn_refresh.pack(side="left", padx=6)
+                                      padx=8, pady=4, cursor="hand2", command=self.update_speed)
+        self.btn_refresh.pack(side="left", padx=4)
+
+        self.btn_pause = tk.Button(frame, text="⏸ Pause", font=("Segoe UI", 9), bg=t["btn_bg"],
+                                    fg=t["text_muted"], activebackground=t["btn_active"], activeforeground="white",
+                                    bd=0, padx=8, pady=4, cursor="hand2", command=self.toggle_pause)
+        self.btn_pause.pack(side="left", padx=4)
 
         self.btn_export = tk.Button(frame, text="📁 Export CSV", font=("Segoe UI", 9), bg=t["btn_bg"],
                                      fg=t["text_muted"], activebackground=t["btn_active"], activeforeground="white",
-                                     bd=0, padx=10, pady=4, cursor="hand2", command=self._export_csv)
-        self.btn_export.pack(side="left", padx=6)
+                                     bd=0, padx=8, pady=4, cursor="hand2", command=self._export_csv)
+        self.btn_export.pack(side="left", padx=4)
 
         self.btn_compact = tk.Button(frame, text="🔲 Mini", font=("Segoe UI", 9), bg=t["btn_bg"],
                                       fg=t["text_muted"], activebackground=t["btn_active"], activeforeground="white",
-                                      bd=0, padx=10, pady=4, cursor="hand2", command=self.toggle_compact_mode)
-        self.btn_compact.pack(side="left", padx=6)
+                                      bd=0, padx=8, pady=4, cursor="hand2", command=self.toggle_compact_mode)
+        self.btn_compact.pack(side="left", padx=4)
 
     def _build_compact_bar(self):
         self.compact_bar = CompactBar(
@@ -205,6 +229,7 @@ class SpeedTestWidget:
             on_expand=self.toggle_compact_mode,
             on_theme_toggle=self.toggle_theme,
             on_test_now=self.update_speed,
+            on_pause_toggle=self.toggle_pause,
         )
 
     # ---------- speed test orchestration ----------
@@ -317,32 +342,60 @@ class SpeedTestWidget:
         self.btn_refresh.config(state="normal", text="🔄 Test Now")
         if self.timer_id:
             self.root.after_cancel(self.timer_id)
-        self.timer_id = self.root.after(self.refresh_interval * 1000, self.update_speed)
+            self.timer_id = None
+        if not self.is_paused:
+            self.timer_id = self.root.after(self.refresh_interval * 1000, self.update_speed)
 
     def _update_averages_display(self):
-        avg = self.logger.averages()
+        avg = self.logger.averages(limit=self.average_limit)
+        label_map = {
+            5: "Last 5",
+            10: "Last 10",
+            30: "Last 30",
+            60: "Last 60",
+            None: "Session"
+        }
+        name = label_map.get(self.average_limit, "Session")
         if not avg:
-            self.lbl_avg_title.config(text="📊 Session Averages")
+            self.lbl_avg_title.config(text=f"📊 Averages ({name})")
             self.lbl_avg_down.config(text="--")
             self.lbl_avg_up.config(text="--")
             self.lbl_avg_ping.config(text="--")
             return
         noun = "test" if avg["count"] == 1 else "tests"
-        self.lbl_avg_title.config(text=f"📊 Averages ({avg['count']} {noun})")
+        self.lbl_avg_title.config(text=f"📊 Averages ({name}: {avg['count']} {noun})")
         self.lbl_avg_down.config(text=f"{avg['download']:.1f}")
         self.lbl_avg_up.config(text=f"{avg['upload']:.1f}")
         self.lbl_avg_ping.config(text=f"{int(avg['ping'])}")
 
     def _set_status(self, text: str, key: str = None, color_hex: str = None):
         color = color_hex or STATUS_COLORS.get(key, self.theme["text"])
+        self.persistent_status_text = text
+        self.persistent_status_color = color
+        if self._status_restore_timer_id:
+            self.root.after_cancel(self._status_restore_timer_id)
+            self._status_restore_timer_id = None
         self.label_error.config(text=text, fg=color)
+
+    def _set_temporary_status(self, text: str, key: str = None, color_hex: str = None, duration_ms: int = 3000):
+        if self._status_restore_timer_id:
+            self.root.after_cancel(self._status_restore_timer_id)
+            self._status_restore_timer_id = None
+        color = color_hex or STATUS_COLORS.get(key, self.theme["text"])
+        self.label_error.config(text=text, fg=color)
+        self._status_restore_timer_id = self.root.after(duration_ms, self._restore_persistent_status)
+
+    def _restore_persistent_status(self):
+        self._status_restore_timer_id = None
+        color = self.persistent_status_color or self.theme["text"]
+        self.label_error.config(text=self.persistent_status_text, fg=color)
 
     # ---------- options ----------
 
     def _toggle_topmost(self):
         is_top = self.topmost_var.get()
         self.root.attributes("-topmost", is_top)
-        self._set_status(f"📌 Pin on top {'enabled' if is_top else 'disabled'}", key="info")
+        self._set_temporary_status(f"📌 Pin on top {'enabled' if is_top else 'disabled'}", key="info")
 
     def _on_interval_changed(self, _event=None):
         selected = self.combo_interval.get()
@@ -351,16 +404,70 @@ class SpeedTestWidget:
         self.refresh_interval = INTERVAL_OPTIONS[selected]
         if not self.is_testing and self.timer_id:
             self.root.after_cancel(self.timer_id)
+            self.timer_id = None
+        if not self.is_testing and not self.is_paused:
             self.timer_id = self.root.after(self.refresh_interval * 1000, self.update_speed)
-        self._set_status(f"Auto-test set to every {selected}", key="info")
+        self._set_temporary_status(f"⏱ Auto-test set to {selected}", key="info")
+
+    def toggle_pause(self):
+        self.is_paused = not self.is_paused
+        if self.is_paused:
+            self.btn_pause.config(text="▶ Resume")
+            self._set_status("Auto-test paused", key="warn")
+            if self.timer_id:
+                self.root.after_cancel(self.timer_id)
+                self.timer_id = None
+        else:
+            self.btn_pause.config(text="⏸ Pause")
+            self._set_temporary_status("Auto-test resumed", key="info")
+            if not self.is_testing:
+                self.timer_id = self.root.after(self.refresh_interval * 1000, self.update_speed)
+        self.compact_bar.set_paused_state(self.is_paused)
+
+    def _show_avg_menu(self, event):
+        self._populate_avg_menu()
+        self.avg_menu.tk_popup(event.x_root, event.y_root)
+
+    def _populate_avg_menu(self):
+        self.avg_menu.delete(0, "end")
+        options = [
+            ("Last 5 readings", 5),
+            ("Last 10 readings", 10),
+            ("Last 30 readings", 30),
+            ("Last 60 readings", 60),
+            ("All readings in session", None)
+        ]
+        for label, val in options:
+            self._add_avg_menu_item(label, val)
+
+    def _add_avg_menu_item(self, label, val):
+        is_selected = (self.average_limit == val)
+        prefix = "✓ " if is_selected else "  "
+        self.avg_menu.add_command(
+            label=f"{prefix}{label}",
+            command=lambda: self._set_average_limit(val)
+        )
+
+    def _set_average_limit(self, val):
+        self.average_limit = val
+        self._update_averages_display()
+        label_map = {
+            5: "Last 5 readings",
+            10: "Last 10 readings",
+            30: "Last 30 readings",
+            60: "Last 60 readings",
+            None: "All readings"
+        }
+        name = label_map.get(val, "All readings")
+        self._set_temporary_status(f"📊 Averaging set to {name}", key="info")
 
     def _export_csv(self):
         try:
             filename = self.logger.export_csv()
         except ValueError:
-            self._set_status("⚠️ No readings to export yet.", key="warn")
+            self._set_temporary_status("⚠️ No readings to export yet.", key="warn")
             return
-        self._set_status(f"✅ Saved: {filename}", key="success")
+        self._set_temporary_status(f"✅ Saved: {filename}", key="success")
         try:
             os.startfile(filename)  # type: ignore[attr-defined]
         except AttributeError:
@@ -469,10 +576,12 @@ class SpeedTestWidget:
         is_dark = t is DARK_THEME
         self.btn_refresh.config(bg="#00b0ff" if is_dark else "#0097a7",
                                  activebackground="#0081cb" if is_dark else "#00796b")
+        self.btn_pause.config(bg=t["btn_bg"], fg=t["text_muted"], activebackground=t["btn_active"])
         self.btn_export.config(bg=t["btn_bg"], fg=t["text_muted"], activebackground=t["btn_active"])
         self.btn_compact.config(bg=t["btn_bg"], fg=t["text_muted"], activebackground=t["btn_active"])
 
         self.label_error.config(bg=t["bg"])
+        self.avg_menu.config(bg=t["compact_btn_bg"], fg=t["text_muted"], activebackground=t["btn_active"])
         self.compact_bar.apply_theme(t)
 
 

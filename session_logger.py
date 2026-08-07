@@ -11,7 +11,7 @@ from typing import List, Optional
 
 from models import CSV_FIELDNAMES, Reading
 
-MAX_READINGS_IN_MEMORY = 60
+MAX_READINGS_IN_MEMORY = 1000
 
 
 class SessionLogger:
@@ -25,15 +25,22 @@ class SessionLogger:
             self.readings.pop(0)
         self._append_to_log(reading)
 
-    def averages(self) -> Optional[dict]:
-        if not self.readings:
+    def averages(self, limit: Optional[int] = None) -> Optional[dict]:
+        successful = [r for r in self.readings if r.status == "OK"]
+        if not successful:
             return None
-        n = len(self.readings)
+        
+        if limit is not None:
+            targets = successful[-limit:]
+        else:
+            targets = successful
+            
+        n = len(targets)
         return {
             "count": n,
-            "download": sum(r.download for r in self.readings) / n,
-            "upload": sum(r.upload for r in self.readings) / n,
-            "ping": sum(r.ping for r in self.readings) / n,
+            "download": sum(r.download for r in targets) / n,
+            "upload": sum(r.upload for r in targets) / n,
+            "ping": sum(r.ping for r in targets) / n,
         }
 
     def _append_to_log(self, reading: Reading) -> None:

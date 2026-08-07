@@ -16,6 +16,7 @@ class CompactBar:
         on_expand: Callable[[], None],
         on_theme_toggle: Callable[[], None],
         on_test_now: Callable[[], None],
+        on_pause_toggle: Callable[[], None],
     ):
         self.root = root
         self.theme = theme
@@ -48,6 +49,7 @@ class CompactBar:
         self.menu = tk.Menu(root, tearoff=0, bg=theme["compact_btn_bg"], fg=theme["text_muted"],
                              activebackground=theme["btn_active"], activeforeground="white", font=("Segoe UI", 9))
         self.menu.add_command(label="🔄 Test Now", command=on_test_now)
+        self.menu.add_command(label="⏸ Pause Auto-test", command=on_pause_toggle)
         self.menu.add_command(label="⬜ Expand", command=on_expand)
         self.menu.add_separator()
         self.menu.add_command(label="✕ Close", command=root.destroy)
@@ -86,6 +88,10 @@ class CompactBar:
 
     def set_theme_icon(self, is_dark: bool) -> None:
         self.theme_btn.config(text="☀" if is_dark else "🌙")
+
+    def set_paused_state(self, is_paused: bool) -> None:
+        label = "▶ Resume Auto-test" if is_paused else "⏸ Pause Auto-test"
+        self.menu.entryconfig(1, label=label)
 
     def apply_theme(self, theme: dict) -> None:
         self.theme = theme
