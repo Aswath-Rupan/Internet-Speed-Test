@@ -7,8 +7,16 @@ CSV handling, and network probing all live elsewhere and can be tested
 independently of this file.
 """
 
-import datetime
+import sys
 import os
+
+# Redirect stdout and stderr to devnull to prevent 'fileno' errors in pyinstaller --noconsole mode
+if sys.stdout is None:
+    sys.stdout = open(os.devnull, 'w')
+if sys.stderr is None:
+    sys.stderr = open(os.devnull, 'w')
+
+import datetime
 import socket
 import threading
 import tkinter as tk
