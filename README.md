@@ -8,7 +8,7 @@ A premium, modern desktop widget built with Python and Tkinter to monitor intern
 
 * **Animated Circular Gauge**: Visualizes real-time speed transitions with a smooth-rendering needle and color-coded velocity zones.
 * **Compact HUD Mode**: Switch to a tiny, screen-efficient bar that stays pinned to the top/corner of your desktop.
-* **Theme Customization**: Beautiful Dark Mode (default) and Light Mode to fit your desktop aesthetic.
+* **Theme Customization**: Dark Mode (default) and Light Mode to fit your desktop aesthetic.
 * **Configurable Refresh Intervals**: Pick how often speed tests run automatically (from 30 seconds up to 15 minutes).
 * **Auto-Test Pause & Resume**: Pause the automatic testing schedule anytime to save bandwidth, and resume it whenever you wish.
 * **Smart Connection Diagnostics**: Distinguishes between being completely disconnected, having Wi-Fi but no internet access, and successful online checks.
